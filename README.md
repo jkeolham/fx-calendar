@@ -16,7 +16,8 @@ index.html                     화면 한 장 (별도 빌드 없음, 외부 라�
 data.json                      일정(events) + 일간 환율(rates) + 기준일(updated)
 scripts/update_rates.py        USD/KRW 환율 자동 갱신 스크립트 (표준 라이브러리만 사용)
 scripts/test_update_rates.py   위 스크립트 단위 테스트 (네트워크 없이 실행)
-tests/test_page.py             Playwright 헤드리스 화면 점검 (선택)
+tests/run_with_quickjs.py      DOM 스텁 + quickjs 로 화면 스크립트의 data.json 로드·폴백 흐름 점검 (선택)
+tests/test_page.py             Playwright 헤드리스 화면 점검 (선택, Chromium 필요)
 .github/workflows/update-rates.yml   평일 자동 갱신 워크플로
 ```
 
@@ -65,6 +66,7 @@ tests/test_page.py             Playwright 헤드리스 화면 점검 (선택)
 python3 scripts/update_rates.py data.json --dry-run   # 미리보기 (파일 안 씀)
 python3 scripts/update_rates.py data.json             # 실제 갱신
 python3 scripts/test_update_rates.py                  # 단위 테스트 22개
+python3 tests/run_with_quickjs.py                     # 화면 스크립트 로드·폴백 점검 (quickjs 필요)
 ```
 
 ## 화면 동작
