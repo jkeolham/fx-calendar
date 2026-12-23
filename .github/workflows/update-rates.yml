@@ -1,0 +1,42 @@
+name: Update USD/KRW rates
+
+on:
+  schedule:
+    # 평일(월~금) KST 16:30 = UTC 07:30 — 한국 장 마감·미국장 반영 후 하루 1회
+    - cron: '30 7 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-rates
+  cancel-in-progress: false
+
+jobs:
+  update-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch latest USD/KRW and update data.json
+        run: python3 scripts/update_rates.py data.json
+
+      - name: Commit and push if data.json changed
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- data.json; then
+            echo "No changes to data.json"
+            exit 0
+          fi
+          git add data.json
+          git commit -m "chore(rates): update USD/KRW daily rate ($(date -u +%Y-%m-%d))"
+          git push

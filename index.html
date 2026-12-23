@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>달러환전 달력</title>
+<meta name="description" content="날짜가 정해진 대형 수급 일정을 달력으로 미리 보는 도구">
+<style>
+:root{
+  --down:#2563EB;--up:#DC2626;--unk:#64748B;--amber:#D97706;
+  --chart:#1D4ED8;--accent:#2563EB;
+  --bg:#f6f7f9;--card:#fff;--text:#111827;--muted:#4B5563;--line:#e5e7eb;
+  --pre-bg:rgba(220,38,38,.10);--pre-fg:#B91C1C;
+  --down-bg:rgba(37,99,235,.10);--down-fg:#1D4ED8;
+  --conc-bg:rgba(245,158,11,.16);--conc-fg:#92400E;
+  --quiet-bg:rgba(107,114,128,.14);--quiet-fg:#374151;
+  --ev-bg:#f9fafb;
+  --future-bg:rgba(148,163,184,.08);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --down:#60A5FA;--up:#F87171;--unk:#94A3B8;--amber:#FBBF24;
+    --chart:#93C5FD;--accent:#1D4ED8;
+    --bg:#0f1115;--card:#1a1d23;--text:#f3f4f6;--muted:#b6c0cf;--line:#2b2f36;
+    --pre-bg:rgba(248,113,113,.16);--pre-fg:#FCA5A5;
+    --down-bg:rgba(96,165,250,.16);--down-fg:#93C5FD;
+    --conc-bg:rgba(245,158,11,.18);--conc-fg:#FCD34D;
+    --quiet-bg:rgba(148,163,184,.16);--quiet-fg:#CBD5E1;
+    --ev-bg:#20242b;
+    --future-bg:rgba(148,163,184,.12);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);-webkit-text-size-adjust:100%}
+.wrap{max-width:980px;margin:0 auto;padding:16px 12px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:6px 0 4px;letter-spacing:-.01em}
+.principle{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+.cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cal-head h2{font-size:17px;margin:0;text-align:center}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:0 12px;font-size:15px;cursor:pointer;min-height:44px;min-width:44px}
+button:disabled{opacity:.35;cursor:default}
+button:active:not(:disabled){opacity:.75}
+button:focus-visible,a:focus-visible,.day:focus-visible,.chart-box:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.band{border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;font-weight:700;line-height:1.4}
+.band.pre{background:var(--pre-bg);color:var(--pre-fg)}
+.band.conc{background:var(--conc-bg);color:var(--conc-fg)}
+.band.quiet{background:var(--quiet-bg);color:var(--quiet-fg)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.dow{text-align:center;font-size:12px;color:var(--muted);padding:4px 0;font-weight:600}
+.day{position:relative;min-height:64px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:4px;background:var(--card);cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.day:active{background:var(--quiet-bg)}
+.day.out{opacity:.4}
+.day.quiet{background:var(--quiet-bg)}
+.day.today{outline:2px solid var(--amber);outline-offset:-2px}
+.day.sel,.day.today.sel{outline:2px solid var(--down);outline-offset:-2px}
+.day .d{font-size:13px;font-weight:700;line-height:1.25}
+.sun{color:var(--up)}.sat{color:var(--down)}
+.markers{display:flex;align-items:center;gap:1.5px;margin-top:3px;min-height:10px;flex-wrap:nowrap;overflow:hidden}
+.markers.has-more{gap:0}
+.markers.has-more .mk{font-size:8px}
+.markers.has-more .more{font-size:8px}
+.mk{font-size:10px;line-height:1;flex:0 0 auto;font-weight:400;font-style:normal}
+.mk.up{color:var(--up)}
+.mk.down{color:var(--down)}
+.mk.conditional{color:var(--amber)}
+.mk.unknown,.mk.neutral{color:var(--unk)}
+.more{font-size:9px;line-height:1;color:var(--muted);font-weight:700;flex:0 0 auto}
+@media(max-width:600px){
+  .day{min-height:56px;padding:4px 3px}
+  .day .d{font-size:12px}
+  .mk{font-size:10px}
+}
+@media(max-width:360px){
+  .wrap{padding-left:8px;padding-right:8px}
+  .card{padding:10px}
+  .grid{gap:3px}
+  .day{min-height:52px;padding:3px 2px}
+  .markers{gap:1px}
+  .mk{font-size:8.5px}
+  .more{font-size:8px}
+  .markers.has-more{gap:0}
+  .markers.has-more .mk{font-size:7px}
+  .markers.has-more .more{font-size:7px}
+}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+.lg{display:inline-flex;align-items:center;gap:3px;min-width:0}
+.lg .mk{font-size:11px}
+.swatch{display:inline-block;width:13px;height:13px;border-radius:4px;background:var(--quiet-bg);border:1px solid var(--line);flex:0 0 auto}
+.legend-hint{margin:6px 0 0}
+.callout{background:var(--ev-bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:10px 0 0;font-size:12.5px;line-height:1.55;color:var(--text);overflow-wrap:anywhere}
+.callout strong{font-weight:700}
+.day-list{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.day-list h3{font-size:15px;margin:0 0 8px}
+.evcard{display:block;border:1px solid var(--line);background:var(--ev-bg);border-radius:10px;padding:10px 12px;margin:8px 0}
+.evbadge{display:inline-block;font-size:12px;font-weight:700;line-height:1.4;border-radius:999px;padding:2px 9px 2px 7px;margin-bottom:5px;max-width:100%;overflow-wrap:anywhere}
+.evbadge .mk{font-size:10px;margin-right:2px}
+.evbadge.up{background:var(--pre-bg);color:var(--pre-fg)}
+.evbadge.down{background:var(--down-bg);color:var(--down-fg)}
+.evbadge.conditional{background:var(--conc-bg);color:var(--conc-fg)}
+.evbadge.unknown,.evbadge.neutral{background:var(--quiet-bg);color:var(--quiet-fg)}
+.evtitle{font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.evrange{margin-top:1px}
+.empty{margin:4px 0}
+.status-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;background:var(--ev-bg);border:1px solid var(--line);font-size:13px;font-weight:700;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+.status-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:#16A34A;flex:0 0 auto}
+.update-list{margin:6px 0 0;padding-left:18px}
+.update-list li{margin:2px 0}
+.note{margin:8px 0 0;overflow-wrap:anywhere}
+.footnote{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:14px;line-height:1.6}
+.chart-card{margin-top:10px}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.chart-title{font-size:16px;margin:0;word-break:keep-all}
+.chart-basis{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.rate-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 8px}
+.stat{background:var(--ev-bg);border:1px solid var(--line);border-radius:10px;padding:6px 7px;min-width:0}
+.stat-k{display:block;font-size:11px;color:var(--muted);line-height:1.3;white-space:nowrap}
+.stat-v{display:block;font-size:13px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.stat-v.max{color:var(--up)}
+.stat-v.min{color:var(--down)}
+@media(max-width:380px){
+  .rate-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .stat-v{font-size:13.5px}
+  .stat{padding:6px 8px}
+}
+.chart-box{position:relative;border-radius:10px;outline:none}
+.rate-readout{display:inline-block;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--ev-bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:0 0 6px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rate-chart{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.chart-grid{stroke:var(--line);stroke-width:1}
+.chart-line{fill:none;stroke:var(--chart);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.chart-area{fill:url(#rateArea)}
+.chart-avg{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3;opacity:.85}
+.chart-guide{stroke:var(--unk);stroke-width:1;stroke-dasharray:2 3;opacity:.8}
+.chart-dot{fill:var(--chart);stroke:var(--card);stroke-width:1.5}
+.axis-txt{font-size:8.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.avg-txt{font-weight:700}
+.chart-note{margin:6px 0 0}
+.chart-guide.is-hidden,.chart-dot.is-hidden{display:none}
+.chart-future{fill:var(--future-bg)}
+.chart-today{stroke:var(--amber);stroke-width:1;stroke-dasharray:4 3;opacity:.85;pointer-events:none}
+.today-txt{font-size:8.5px;font-weight:700;fill:var(--amber)}
+.chart-rail{stroke:var(--line);stroke-width:1}
+.rail-mk{font-size:8px;font-weight:400}
+.rail-mk.up{fill:var(--up)}
+.rail-mk.down{fill:var(--down)}
+.rail-mk.conditional{fill:var(--amber)}
+.rail-mk.unknown,.rail-mk.neutral{fill:var(--unk)}
+.chart-tick{stroke:var(--line);stroke-width:1}
+.chart-guide.is-future{opacity:.95}
+.rate-readout.is-none{color:var(--muted);font-weight:600}
+.rate-readout.is-future{color:var(--muted);font-weight:700}
+.rate-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;background:var(--ev-bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 10px;line-height:1.4;font-variant-numeric:tabular-nums}
+.rate-strip .rate-tag{font-size:12.5px;font-weight:700;color:var(--muted)}
+.rate-strip .rate-pair{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.01em}
+.rate-strip .rate-val{font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
+.rate-strip.fallback .rate-val{font-size:16px}
+.rate-strip .rate-delta{font-size:13px;font-weight:700}
+.rate-strip .rate-delta.up{color:var(--up)}
+.rate-strip .rate-delta.down{color:var(--down)}
+.rate-strip .rate-delta.flat{color:var(--unk)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>달러환전 달력</h1>
+<p class="principle">날짜가 정해진 대형 수급 일정 전후로는 환율이 먼저 움직일 수 있어, 일정을 달력으로 미리 보는 도구입니다.</p>
+
+<section class="card chart-card" aria-label="최근 6개월~앞으로 6개월 일간 USD/KRW 환율">
+  <div class="chart-head">
+    <h2 class="chart-title">최근 6개월~앞으로 6개월 USD/KRW 환율</h2>
+    <span class="chart-basis" id="chart-basis">기준일 2026-12-23</span>
+  </div>
+  <div class="rate-summary" id="rate-summary">
+    <div class="stat"><span class="stat-k">현재(최신)</span><span class="stat-v" id="stat-now">-</span></div>
+    <div class="stat"><span class="stat-k">6개월 최고</span><span class="stat-v max" id="stat-max">-</span></div>
+    <div class="stat"><span class="stat-k">6개월 최저</span><span class="stat-v min" id="stat-min">-</span></div>
+    <div class="stat"><span class="stat-k">6개월 평균</span><span class="stat-v" id="stat-avg">-</span></div>
+  </div>
+  <div class="chart-box" id="chart-box" tabindex="0" role="slider" aria-label="날짜별 환율 선택 (좌우 화살표로 이동)" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="">
+    <div class="rate-readout" id="rate-readout" aria-live="polite">-</div>
+    <svg class="rate-chart" id="rate-chart" viewBox="0 0 340 166" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+  </div>
+  <p class="small chart-note" id="chart-note">최근 6개월~앞으로 6개월 일간 USD/KRW 추이 (참고용, 기준일 2026-12-23) 선반영 시차 참고</p>
+</section>
+
+<section class="card" aria-label="일정 달력">
+  <div class="cal-head"><button id="prev" type="button" aria-label="이전 달">‹</button><h2 id="cal-title">2026년 12월</h2><button id="next" type="button" aria-label="다음 달">›</button></div>
+  <div id="bands"></div>
+  <div class="grid" id="cal" role="group" aria-label="월별 일정 달력"></div>
+  <div class="legend" aria-label="범례">
+    <span class="lg"><span class="mk down" aria-hidden="true">▼</span>환율 하락 재료 (원화 수요 증가)</span>
+    <span class="lg"><span class="mk up" aria-hidden="true">▲</span>환율 상승 재료 (달러 수요 증가)</span>
+    <span class="lg"><span class="mk conditional" aria-hidden="true">◆</span>조건부 재료 (방향 유동적)</span>
+    <span class="lg"><span class="mk unknown" aria-hidden="true">●</span>방향 미정</span>
+    <span class="lg"><span class="swatch" aria-hidden="true"></span>회색 음영 = 큰 일정 없는 구간</span>
+  </div>
+  <p class="small legend-hint">날짜를 누르면 아래에서 전체 일정과 방향을 확인할 수 있습니다.</p>
+  <div class="callout" id="pre-reflection-note" role="note"><strong>참고:</strong> 예정된 수급 이벤트는 발표일이나 지급일 당일보다 보통 1~3개월, 빠르면 2~4개월 앞서 환율에 먼저 반영되는 선반영(시간차)이 나타날 수 있어요. 과거 흐름과 비교할 때 이벤트 날짜와 실제 환율 움직임 사이의 시차를 함께 참고해 주세요.</div>
+  <div class="day-list" id="day-detail"></div>
+</section>
+
+<section class="card" aria-label="데이터 안내">
+  <p class="small note" style="margin-top:0"><span class="status-badge" id="updated-badge">데이터 기준일 확인 중…</span></p>
+  <p class="small note">환율(USD/KRW)은 평일 오후에 자동으로 갱신되고, 일정은 공시·발표에 따라 수동으로 업데이트됩니다. 최신 데이터를 불러오지 못하면 페이지에 내장된 기본 데이터로 표시됩니다.</p>
+  <p class="small note" id="range-note">현재 일정: ~2027년 9월</p>
+  <p class="small note" id="updated-note" hidden></p>
+</section>
+
+<p class="footnote">※ 이 페이지는 투자 권유가 아니며, 공개된 일정을 참고용으로 정리한 것입니다. 일정은 기업의 결정이나 공시에 따라 변경될 수 있으니, 실제 판단 전에는 공식 공시와 일정을 다시 확인하세요.</p>
+</div>
+
+<script>
+"use strict";
+const BASE_EVENTS=[
+{title:"SK하이닉스 자사주 매입 기간",start:"2026-12-01",end:"2026-12-31",direction:"down"},
+{title:"3분기 배당 지급",start:"2026-12-01",end:"2026-12-31",direction:"up"},
+{title:"삼성전자 주주환원 이사회",start:"2027-01-20",end:"2027-01-31",direction:"conditional"},
+{title:"SK하이닉스, 삼성전자 성과급 지급",start:"2027-02-01",end:"2027-02-10",direction:"down"},
+{title:"법인세 납부 기한",start:"2027-03-31",end:"2027-03-31",direction:"down"},
+{title:"외국인 배당금 지급",start:"2027-04-01",end:"2027-04-30",direction:"up"},
+{title:"큰 일정이 없는 구간",start:"2027-05-01",end:"2027-08-31",direction:"unknown"},
+{title:"반도체 업황 변수",start:"2027-09-01",end:"2027-09-30",direction:"unknown"}
+];
+const DIR_ICON={down:"▼",up:"▲",conditional:"◆",unknown:"●",neutral:"●"};
+const DIR_LABEL={down:"환율 하락 재료 (원화 수요 증가)",up:"환율 상승 재료 (달러 수요 증가)",conditional:"조건부 재료 (방향 유동적)",unknown:"방향 미정",neutral:"방향 미정"};
+const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtD=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const dirIcon=d=>DIR_ICON[d]||"●";
+const dirLabel=d=>DIR_LABEL[d]||"방향 미정";
+function isValidDate(s){
+  if(!DATE_RE.test(s))return false;
+  const p=s.split("-").map(Number);
+  const dt=new Date(p[0],p[1]-1,p[2]);
+  return dt.getFullYear()===p[0]&&dt.getMonth()===p[1]-1&&dt.getDate()===p[2];
+}
+function cleanEvent(raw){
+  if(!raw||typeof raw!=="object")return null;
+  const title=typeof raw.title==="string"?raw.title.trim().slice(0,120):"";
+  const start=typeof raw.start==="string"?raw.start.trim():"";
+  const endRaw=typeof raw.end==="string"?raw.end.trim():"";
+  const end=endRaw||start;
+  const direction=typeof raw.direction==="string"?raw.direction.trim():"";
+  if(!title||!isValidDate(start)||!isValidDate(end)||end<start||!DIR_LABEL[direction])return null;
+  const id=typeof raw.id==="string"?raw.id.trim().slice(0,120):"";
+  return {id:id,title:title,start:start,end:end,direction:direction};
+}
+function mergeEvents(base,saved){
+  const out=[],ids=new Set(),pairs=new Set();
+  const push=e=>{
+    if(!e)return;
+    const idKey=e.id?"id:"+e.id:"";
+    const pairKey=e.start+"|"+e.title;
+    if((idKey&&ids.has(idKey))||pairs.has(pairKey))return;
+    if(idKey)ids.add(idKey);
+    pairs.add(pairKey);
+    out.push(e);
+  };
+  base.forEach(push);
+  saved.forEach(push);
+  return out;
+}
+let savedEvents=[],updatedText="";
+try{
+  const raw=localStorage.getItem("fxcal:events");
+  if(raw){
+    const arr=JSON.parse(raw);
+    if(Array.isArray(arr))savedEvents=arr.map(cleanEvent).filter(Boolean);
+  }
+  const up=localStorage.getItem("fxcal:updated");
+  if(typeof up==="string")updatedText=up.trim().slice(0,160);
+}catch(err){savedEvents=[];updatedText="";}
+let EVENTS=[];
+let dataUpdated="";
+function latestMonthStr(){
+  let max="";
+  for(const e of EVENTS){const ym=(e.end||e.start).slice(0,7);if(ym>max)max=ym;}
+  return max;
+}
+function fmtMonth(ym){
+  const p=ym.split("-").map(Number);
+  return p[0]+"년 "+p[1]+"월";
+}
+/* ---------- 환율 데이터 (달력 최소 월 계산에 먼저 필요) ---------- */
+const BASE_RATES=[["2026-06-22",1539.1],["2026-06-23",1535.2],["2026-06-24",1542.8],["2026-06-25",1546.5],["2026-06-28",1535.2],["2026-06-29",1541.7],["2026-06-30",1548.6],["2026-07-01",1551.8],["2026-07-02",1542.1],["2026-07-05",1531.0],["2026-07-06",1528.8],["2026-07-07",1519.9],["2026-07-08",1503.3],["2026-07-09",1505.9],["2026-07-12",1498.5],["2026-07-13",1497.7],["2026-07-14",1487.9],["2026-07-15",1486.2],["2026-07-16",1478.8],["2026-07-19",1487.4],["2026-07-20",1475.0],["2026-07-21",1479.7],["2026-07-22",1475.6],["2026-07-23",1474.0],["2026-07-26",1458.0],["2026-07-27",1464.4],["2026-07-28",1453.2],["2026-07-29",1442.3],["2026-07-30",1420.6],["2026-08-02",1435.7],["2026-08-03",1428.5],["2026-08-04",1428.4],["2026-08-05",1421.2],["2026-08-06",1422.3],["2026-08-09",1407.0],["2026-08-10",1417.3],["2026-08-11",1412.2],["2026-08-12",1416.5],["2026-08-13",1416.8],["2026-08-16",1415.4],["2026-08-17",1414.7],["2026-08-18",1413.6],["2026-08-19",1389.4],["2026-08-20",1390.8],["2026-08-23",1385.0],["2026-08-24",1380.8],["2026-08-25",1381.5],["2026-08-26",1383.5],["2026-08-27",1380.4],["2026-08-30",1377.1],["2026-08-31",1366.6],["2026-09-01",1372.9],["2026-09-02",1358.4],["2026-09-03",1355.4],["2026-09-06",1345.1],["2026-09-07",1343.6],["2026-09-08",1339.2],["2026-09-09",1339.2],["2026-09-10",1348.2],["2026-09-13",1344.6],["2026-09-14",1345.6],["2026-09-15",1363.6],["2026-09-16",1376.6],["2026-09-17",1379.5],["2026-09-20",1384.9],["2026-09-21",1373.7],["2026-09-22",1350.4],["2026-09-23",1362.5],["2026-09-24",1367.4],["2026-09-27",1354.5],["2026-09-28",1359.6],["2026-09-29",1350.5],["2026-09-30",1356.8],["2026-10-01",1360.6],["2026-10-04",1342.6],["2026-10-05",1343.8],["2026-10-06",1339.7],["2026-10-07",1339.1],["2026-10-08",1343.0],["2026-10-11",1340.8],["2026-10-12",1334.1],["2026-10-13",1340.3],["2026-10-14",1339.3],["2026-10-15",1340.9],["2026-10-18",1333.4],["2026-10-19",1330.0],["2026-10-20",1323.9],["2026-10-21",1325.6],["2026-10-22",1326.0],["2026-10-26",1321.8],["2026-10-27",1324.8],["2026-10-28",1326.8],["2026-10-29",1340.3],["2026-10-30",1338.0],["2026-11-02",1325.5],["2026-11-03",1344.8],["2026-11-04",1342.9],["2026-11-05",1340.1],["2026-11-06",1356.3],["2026-11-09",1362.7],["2026-11-10",1343.8],["2026-11-11",1341.9],["2026-11-12",1336.3],["2026-11-13",1333.8],["2026-11-16",1333.2],["2026-11-17",1335.7],["2026-11-18",1333.0],["2026-11-19",1330.4],["2026-11-20",1334.8],["2026-11-23",1344.3],["2026-11-24",1341.0],["2026-11-25",1342.7],["2026-11-26",1343.0],["2026-11-27",1343.5],["2026-11-30",1331.5],["2026-12-01",1324.0],["2026-12-02",1327.5],["2026-12-03",1325.6],["2026-12-04",1316.4],["2026-12-07",1315.9],["2026-12-08",1311.7],["2026-12-09",1317.3],["2026-12-10",1317.1],["2026-12-11",1325.9],["2026-12-14",1323.3],["2026-12-15",1323.2],["2026-12-16",1340.9],["2026-12-17",1353.2],["2026-12-18",1338.8],["2026-12-21",1342.4],["2026-12-22",1331.5],["2026-12-23",1337.6]];
+const RATE_MONTHS=6;
+function cleanRates(arr){
+  if(!Array.isArray(arr))return [];
+  const out=[];
+  for(const raw of arr){
+    if(!Array.isArray(raw)||raw.length<2)continue;
+    const d=typeof raw[0]==="string"?raw[0].trim():"";
+    const v=Number(raw[1]);
+    if(!isValidDate(d)||!isFinite(v)||v<500||v>5000)continue;
+    out.push([d,Math.round(v*10)/10]);
+    if(out.length>=800)break;
+  }
+  return out;
+}
+function mergeRates(base,saved){
+  const map=new Map();
+  base.forEach(p=>map.set(p[0],p[1]));
+  saved.forEach(p=>map.set(p[0],p[1]));
+  const list=[];
+  map.forEach((v,d)=>{list.push({d:d,v:v});});
+  list.sort((a,b)=>a.d<b.d?-1:(a.d>b.d?1:0));
+  if(!list.length)return list;
+  const lp=list[list.length-1].d.split("-").map(Number);
+  const s=new Date(lp[0],lp[1]-1-RATE_MONTHS,1);
+  const startYM=s.getFullYear()+"-"+String(s.getMonth()+1).padStart(2,"0")+"-01";
+  return list.filter(p=>p.d>=startYM);
+}
+let savedRates=[];
+try{
+  const rr=localStorage.getItem("fxcal:rates");
+  if(rr){
+    const arr=JSON.parse(rr);
+    if(Array.isArray(arr))savedRates=cleanRates(arr);
+  }
+}catch(err){savedRates=[];}
+let RATES=[];
+function earliestRateMonth(){
+  if(!RATES.length)return new Date(2026,11,1);
+  const p=RATES[0].d.split("-").map(Number);
+  return new Date(p[0],p[1]-1,1);
+}
+let minView=earliestRateMonth();
+function computeMaxView(){
+  let y=2028,m=11;
+  const latest=latestMonthStr();
+  if(latest){
+    const p=latest.split("-").map(Number);
+    const d=new Date(p[0],p[1]-1+3,1);
+    if(d>new Date(y,m,1)){y=d.getFullYear();m=d.getMonth();}
+  }
+  return new Date(y,m,1);
+}
+let maxView=computeMaxView();
+function initialView(){
+  const t=today();
+  let v=new Date(t.getFullYear(),t.getMonth(),1);
+  if(v<minView)v=new Date(minView.getFullYear(),minView.getMonth(),1);
+  if(v>maxView)v=new Date(maxView.getFullYear(),maxView.getMonth(),1);
+  return v;
+}
+let view=null;
+function eventsOn(ds){return EVENTS.filter(e=>e.start<=ds&&ds<=e.end)}
+function firstEventDateInMonth(y,m){
+  const ms=fmtD(new Date(y,m,1)),me=fmtD(new Date(y,m+1,0));
+  let best=null;
+  for(const e of EVENTS){
+    const s=e.start>ms?e.start:ms;
+    const en=e.end<me?e.end:me;
+    if(s<=en&&(!best||s<best))best=s;
+  }
+  return best;
+}
+let selected="";
+function renderMeta(){
+  const latest=latestMonthStr();
+  $("range-note").textContent=latest?"현재 일정: ~"+fmtMonth(latest):"현재 일정: 없음";
+  const badge=$("updated-badge");
+  const basis=dataUpdated||(RATES.length?RATES[RATES.length-1][0]:"");
+  if(basis){badge.textContent="데이터 기준일 "+basis+" · 평일 자동 갱신(환율)";badge.hidden=false;}
+  else{badge.hidden=true;}
+  const un=$("updated-note");
+  if(updatedText){un.textContent="최근 업데이트: "+updatedText;un.hidden=false;}
+  else{un.textContent="";un.hidden=true;}
+}
+function renderCal(){
+ $("cal-title").textContent=view.getFullYear()+"년 "+(view.getMonth()+1)+"월";
+ $("prev").disabled=view<=minView;
+ $("next").disabled=view>=maxView;
+ const y=view.getFullYear(),m=view.getMonth();
+ const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+ const mStart=fmtD(first),mEnd=fmtD(new Date(y,m+1,0));
+ let bands="";
+ if(mStart<="2027-02-28"&&mEnd>="2027-01-01")bands+="<div class='band pre'>▲ 일정 전 움직임이 나올 수 있는 구간 (2027-01-01~02-28)</div>";
+ if(mStart<="2027-03-31"&&mEnd>="2027-01-20")bands+="<div class='band conc'>⚠ 큰 일정이 몰린 구간 (2027-01-20~03-31)</div>";
+ if(mStart<="2027-08-31"&&mEnd>="2027-05-01")bands+="<div class='band quiet'>◇ 큰 일정이 없는 구간 (2027-05~08)</div>";
+ $("bands").innerHTML=bands;
+ const todayStr=fmtD(today());
+ let html=["일","월","화","수","목","금","토"].map(d=>"<div class='dow' aria-hidden='true'>"+d+"</div>").join("");
+ for(let i=0;i<42;i++){
+   const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),ds=fmtD(d);
+   const evs=eventsOn(ds);
+   const cls=["day",d.getMonth()!==m?"out":"",ds===todayStr?"today":"",ds===selected?"sel":"",
+     (ds>="2027-05-01"&&ds<="2027-08-31")?"quiet":""].join(" ").trim();
+   const hasMore=evs.length>3;
+   const marks=evs.slice(0,3).map(e=>"<span class='mk "+e.direction+"'>"+dirIcon(e.direction)+"</span>").join("")
+     +(hasMore?"<span class='more'>+"+(evs.length-3)+"</span>":"");
+   const label=(d.getMonth()+1)+"월 "+d.getDate()+"일"+(evs.length?": "+evs.map(e=>e.title).join(", "):", 일정 없음");
+   html+="<div class='"+cls+"' role='button' tabindex='0' data-date='"+ds+"' aria-label='"+esc(label)+"' title='"+esc(label)+"'>"
+     +"<span class='d "+(d.getDay()===0?"sun":d.getDay()===6?"sat":"")+"'>"+d.getDate()+"</span>"
+     +"<span class='markers"+(hasMore?" has-more":"")+"' aria-hidden='true'>"+marks+"</span></div>";
+ }
+ $("cal").innerHTML=html;
+ document.querySelectorAll(".day").forEach(el=>{
+   const pick=()=>{selected=el.dataset.date;renderCal();renderDay();};
+   el.addEventListener("click",pick);
+   el.addEventListener("keydown",ev=>{
+     if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();pick();}
+   });
+ });
+}
+function rateDelta(cur,prev){
+  const diff=Math.round((cur-prev)*10)/10;
+  if(diff===0)return {cls:"flat",text:"(보합)",aria:"보합"};
+  const up=diff>0,abs=Math.abs(diff).toFixed(1);
+  return {cls:up?"up":"down",text:"("+(up?"+":"-")+abs+"원)",aria:abs+"원 "+(up?"상승":"하락")};
+}
+function rateForDate(ds){
+  if(!RATES.length)return null;
+  const n=RATES.length;
+  if(ds>RATES[n-1].d)return null;
+  let lo=0,hi=n-1;
+  while(lo<=hi){
+    const mid=(lo+hi)>>1,md=RATES[mid].d;
+    if(md===ds)return {exact:true,idx:mid,date:md,value:RATES[mid].v,prev:mid>0?RATES[mid-1].v:null};
+    if(md<ds)lo=mid+1;else hi=mid-1;
+  }
+  if(hi>=0)return {exact:false,idx:hi,date:RATES[hi].d,value:RATES[hi].v,prev:hi>0?RATES[hi-1].v:null};
+  return null;
+}
+function rateBlockHtml(){
+ const r=rateForDate(selected);
+ if(!r)return "";
+ const mmdd=r.date.slice(5);
+ const d=r.prev!==null?rateDelta(r.value,r.prev):null;
+ const deltaHtml=d?" <span class='rate-delta "+d.cls+"'>"+esc(d.text)+"</span>":"";
+ if(r.exact){
+   const aria="USD/KRW "+fmtRate(r.value)+(d?", 전 영업일 대비 "+d.aria:"");
+   return "<div class='rate-strip' id='day-rate' data-rate-date='"+r.date+"' data-rate-mode='exact' role='group' aria-label='"+esc(aria)+"'>"
+     +"<span class='rate-pair'>USD/KRW</span> <span class='rate-val'>"+fmtRate(r.value)+"</span>"+deltaHtml+"</div>";
+ }
+ const aria="직전 영업일 "+mmdd+" 종가 USD/KRW "+fmtRate(r.value)+(d?", 전 영업일 대비 "+d.aria:"");
+ return "<div class='rate-strip fallback' id='day-rate' data-rate-date='"+r.date+"' data-rate-mode='prior' role='group' aria-label='"+esc(aria)+"'>"
+   +"<span class='rate-tag'>직전 영업일("+mmdd+")</span> <span class='rate-pair'>USD/KRW</span> <span class='rate-val'>"+fmtRate(r.value)+"</span>"+deltaHtml+"</div>";
+}
+function syncChartToSelection(){
+  if(!chartMeta)return;
+  applyCursor(selected);
+}
+function renderDay(){
+ const evs=eventsOn(selected);
+ let body;
+ if(!evs.length){
+   body="<p class='small empty'>이 날짜에 표시된 일정이 없습니다.</p>";
+ }else{
+   body=evs.map(e=>{
+     const range=e.start!==e.end?e.start+" ~ "+e.end:e.start;
+     return "<article class='evcard "+e.direction+"'>"
+       +"<div class='evbadge "+e.direction+"'><span class='mk "+e.direction+"' aria-hidden='true'>"+dirIcon(e.direction)+"</span>"+esc(dirLabel(e.direction))+"</div>"
+       +"<div class='evtitle'>"+esc(e.title)+"</div>"
+       +"<div class='small evrange'>"+range+"</div></article>";
+   }).join("");
+ }
+ $("day-detail").innerHTML="<h3>"+esc(selected)+" 일정</h3>"+rateBlockHtml()+body;
+ syncChartToSelection();
+}
+function goMonth(delta){
+  const nv=new Date(view.getFullYear(),view.getMonth()+delta,1);
+  if(nv<minView||nv>maxView)return;
+  view=nv;
+  selected=firstEventDateInMonth(view.getFullYear(),view.getMonth())||fmtD(view);
+  renderCal();renderDay();
+}
+$("prev").addEventListener("click",()=>goMonth(-1));
+$("next").addEventListener("click",()=>goMonth(1));
+
+/* ---------- 환율 그래프: 최근 6개월 ~ 앞으로 6개월 ---------- */
+const CH={w:340,h:166,l:34,r:8,t:16,b:34};
+const DAY_MS=86400000;
+function dayNumOfDate(d){return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY_MS);}
+function dayNumFromStr(s){const p=s.split("-").map(Number);return Math.floor(Date.UTC(p[0],p[1]-1,p[2])/DAY_MS);}
+function strFromDayNum(n){const d=new Date(n*DAY_MS);return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");}
+function computeChartWindow(t){
+  const start=new Date(t.getFullYear(),t.getMonth()-6,1);
+  const end=new Date(t.getFullYear(),t.getMonth()+7,0);
+  const startNum=dayNumOfDate(start),endNum=dayNumOfDate(end),todayNum=dayNumOfDate(t);
+  return {start:start,end:end,startStr:fmtD(start),endStr:fmtD(end),todayStr:fmtD(t),startNum:startNum,endNum:endNum,todayNum:todayNum,totalDays:endNum-startNum};
+}
+const CHART_WINDOW=computeChartWindow(today());
+function fmtRate(v){
+  const s=Number(v).toFixed(1),p=s.split(".");
+  p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  return p[0]+"."+p[1]+"원";
+}
+function fmtAxis(v){
+  return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");
+}
+let chartMeta=null;
+let cursorDate="";
+function pastRatesInWindow(w){
+  const out=[];
+  for(const p of RATES){if(p.d>=w.startStr&&p.d<=w.todayStr&&p.d<=w.endStr)out.push(p);}
+  return out;
+}
+function computeChart(){
+  const w=CHART_WINDOW;
+  const pts=pastRatesInWindow(w);
+  const n=pts.length;
+  const plotW=CH.w-CH.l-CH.r,plotH=CH.h-CH.t-CH.b;
+  const xDay=dn=>CH.l+plotW*(dn-w.startNum)/w.totalDays;
+  const meta={w:w,pts:pts,n:n,plotW:plotW,plotH:plotH,xDay:xDay,startNum:w.startNum,endNum:w.endNum,totalDays:w.totalDays,todayNum:w.todayNum};
+  if(!n)return meta;
+  const vals=pts.map(p=>p.v);
+  const minV=Math.min.apply(null,vals),maxV=Math.max.apply(null,vals);
+  const sum=vals.reduce((a,b)=>a+b,0);
+  meta.minV=minV;meta.maxV=maxV;meta.avg=sum/n;
+  let yMin=Math.floor((minV-8)/20)*20,yMax=Math.ceil((maxV+8)/20)*20;
+  if(yMax<=yMin)yMax=yMin+20;
+  meta.yMin=yMin;meta.yMax=yMax;
+  meta.y=v=>CH.t+plotH*(1-(v-yMin)/(yMax-yMin));
+  return meta;
+}
+function renderChart(){
+  const svg=$("rate-chart"),note=$("chart-note"),box=$("chart-box");
+  const w=CHART_WINDOW;
+  svg.setAttribute("data-window-start",w.startStr);
+  svg.setAttribute("data-window-end",w.endStr);
+  svg.setAttribute("data-today",w.todayStr);
+  if(!RATES.length){
+    chartMeta=null;
+    svg.innerHTML="";
+    $("rate-readout").textContent="표시할 환율 데이터가 없습니다.";
+    ["stat-now","stat-max","stat-min","stat-avg"].forEach(id=>{$(id).textContent="-";});
+    $("chart-basis").textContent="";
+    box.setAttribute("aria-valuemin","0");box.setAttribute("aria-valuemax","0");box.setAttribute("aria-valuenow","0");
+    box.setAttribute("data-cursor-visible","false");
+    return;
+  }
+  const m=computeChart();
+  chartMeta=m;
+  const pts=m.pts,n=m.n;
+  if(!n){
+    svg.innerHTML="";
+    $("rate-readout").textContent="그래프 구간에 환율 데이터가 없습니다.";
+    ["stat-now","stat-max","stat-min","stat-avg"].forEach(id=>{$(id).textContent="-";});
+    $("chart-basis").textContent="";
+    box.setAttribute("aria-valuemin","0");box.setAttribute("aria-valuemax",String(w.totalDays));box.setAttribute("aria-valuenow","0");
+    box.setAttribute("data-cursor-visible","false");
+    note.textContent="최근 6개월~앞으로 6개월 일간 USD/KRW 추이 ("+w.startStr+" ~ "+w.endStr+")";
+    return;
+  }
+  const last=pts[n-1];
+  $("chart-basis").textContent="기준일 "+last.d;
+  $("stat-now").textContent=fmtRate(last.v);
+  $("stat-max").textContent=fmtRate(m.maxV);
+  $("stat-min").textContent=fmtRate(m.minV);
+  $("stat-avg").textContent=fmtRate(m.avg);
+  svg.setAttribute("data-latest-rate",last.d);
+  note.textContent="최근 6개월~앞으로 6개월 일간 USD/KRW 추이 ("+w.startStr+" ~ "+w.endStr+", 참고용, 기준일 "+last.d+"). 오늘(점선) 오른쪽은 예정 구간이고 아래 기호는 일정입니다.";
+  box.setAttribute("aria-valuemin","0");
+  box.setAttribute("aria-valuemax",String(m.totalDays));
+  const baseY=CH.t+m.plotH;
+  const xs=pts.map(p=>m.xDay(dayNumFromStr(p.d)));
+  const y=m.y;
+  let dLine="";
+  for(let i=0;i<n;i++){dLine+=(i?"L":"M")+xs[i].toFixed(1)+" "+y(pts[i].v).toFixed(1);}
+  const area=dLine+"L"+xs[n-1].toFixed(1)+" "+baseY.toFixed(1)+"L"+xs[0].toFixed(1)+" "+baseY.toFixed(1)+"Z";
+  const mid=(m.yMin+m.yMax)/2;
+  let grid="";
+  [[m.yMax,false],[mid,true],[m.yMin,false]].forEach(g=>{
+    const gy=y(g[0]).toFixed(1);
+    grid+="<line class='chart-grid'"+(g[1]?" stroke-dasharray='2 4'":"")+" x1='"+CH.l+"' x2='"+(CH.w-CH.r)+"' y1='"+gy+"' y2='"+gy+"'/>";
+    grid+="<text class='axis-txt' x='"+(CH.l-5)+"' y='"+(Number(gy)+3).toFixed(1)+"' text-anchor='end'>"+fmtAxis(g[0])+"</text>";
+  });
+  const todayX=m.xDay(m.todayNum);
+  const futureZone="<rect class='chart-future' id='chart-future-zone' data-from='"+w.todayStr+"' data-to='"+w.endStr+"' x='"+todayX.toFixed(1)+"' y='"+CH.t+"' width='"+(CH.w-CH.r-todayX).toFixed(1)+"' height='"+(baseY-CH.t)+"'/>";
+  let xticks="";
+  let monthCount=0;
+  for(let i=0;;i++){
+    const md=new Date(w.start.getFullYear(),w.start.getMonth()+i,1);
+    if(md>w.end)break;
+    monthCount++;
+  }
+  const labelStep=monthCount>10?2:1;
+  for(let i=0;i<monthCount;i++){
+    const md=new Date(w.start.getFullYear(),w.start.getMonth()+i,1);
+    const mx=m.xDay(dayNumOfDate(md));
+    xticks+="<line class='chart-tick' x1='"+mx.toFixed(1)+"' x2='"+mx.toFixed(1)+"' y1='"+baseY+"' y2='"+(baseY+3)+"'/>";
+    if(i%labelStep===0){
+      xticks+="<text class='axis-txt xtick' x='"+mx.toFixed(1)+"' y='"+(CH.h-5)+"' text-anchor='middle' data-ym='"+md.getFullYear()+"-"+String(md.getMonth()+1).padStart(2,"0")+"'>"+(md.getMonth()+1)+"월</text>";
+    }
+  }
+  const avgY=y(m.avg).toFixed(1);
+  const avgMark="<line class='chart-avg' x1='"+CH.l+"' x2='"+todayX.toFixed(1)+"' y1='"+avgY+"' y2='"+avgY+"'/>"
+    +"<text class='axis-txt avg-txt' x='"+(todayX-3).toFixed(1)+"' y='"+(Number(avgY)-4).toFixed(1)+"' text-anchor='end'>평균 "+fmtRate(m.avg)+"</text>";
+  const railY=baseY+11;
+  let rail="<line class='chart-rail' x1='"+CH.l+"' x2='"+(CH.w-CH.r)+"' y1='"+railY+"' y2='"+railY+"'/>";
+  const railPad=4,railMinGap=9;
+  const railMinX=CH.l+railPad,railMaxX=CH.w-CH.r-railPad;
+  const railItems=[];
+  for(const e of EVENTS){
+    if(e.end<w.startStr||e.start>w.endStr)continue;
+    const cs=e.start<w.startStr?w.startStr:e.start;
+    railItems.push({e:e,ds:cs,dayNum:dayNumFromStr(cs)});
+  }
+  railItems.sort((a,b)=>a.dayNum-b.dayNum);
+  const railXs=railItems.map(it=>Math.max(railMinX,Math.min(railMaxX,m.xDay(it.dayNum))));
+  for(let iter=0;iter<40;iter++){
+    let changed=false;
+    for(let i=0;i<railXs.length-1;i++){
+      const gap=railXs[i+1]-railXs[i];
+      if(gap<railMinGap-0.01){
+        const shift=(railMinGap-gap)/2;
+        railXs[i]-=shift;railXs[i+1]+=shift;changed=true;
+      }
+    }
+    for(let i=0;i<railXs.length;i++)railXs[i]=Math.max(railMinX,Math.min(railMaxX,railXs[i]));
+    for(let i=1;i<railXs.length;i++)if(railXs[i]<railXs[i-1]+railMinGap)railXs[i]=railXs[i-1]+railMinGap;
+    for(let i=railXs.length-2;i>=0;i--)if(railXs[i]>railXs[i+1]-railMinGap)railXs[i]=railXs[i+1]-railMinGap;
+    if(!changed)break;
+  }
+  railItems.forEach((it,idx)=>{
+    const e=it.e,ds=it.ds;
+    const mx=railXs[idx].toFixed(1);
+    const zone=ds>w.todayStr?"future":"past";
+    const tip=(e.start===e.end?e.start:e.start+" ~ "+e.end)+" "+e.title+" ("+dirLabel(e.direction)+")";
+    rail+="<g class='rail-ev'><title>"+esc(tip)+"</title>"
+      +"<text class='rail-mk "+e.direction+"' x='"+mx+"' y='"+(railY+3.5).toFixed(1)+"' text-anchor='middle' data-date='"+ds+"' data-zone='"+zone+"' data-dir='"+e.direction+"' data-title='"+esc(e.title)+"'>"+dirIcon(e.direction)+"</text></g>";
+  });
+  const todayMark="<line class='chart-today' id='chart-today-line' x1='"+todayX.toFixed(1)+"' x2='"+todayX.toFixed(1)+"' y1='"+CH.t+"' y2='"+baseY+"' data-date='"+w.todayStr+"'/>"
+    +"<text class='today-txt' id='chart-today-label' x='"+todayX.toFixed(1)+"' y='11' text-anchor='middle'>오늘</text>";
+  svg.innerHTML="<defs><linearGradient id='rateArea' x1='0' y1='0' x2='0' y2='1'>"
+    +"<stop offset='0%' style='stop-color:var(--chart);stop-opacity:.20'/>"
+    +"<stop offset='100%' style='stop-color:var(--chart);stop-opacity:0'/>"
+    +"</linearGradient></defs>"
+    +futureZone+grid+xticks+rail
+    +"<path class='chart-area' d='"+area+"'/>"
+    +avgMark
+    +"<path class='chart-line' d='"+dLine+"'/>"
+    +todayMark
+    +"<line class='chart-guide is-hidden' id='rate-guide' x1='0' x2='0' y1='"+CH.t+"' y2='"+baseY+"'/>"
+    +"<circle class='chart-dot is-hidden' id='rate-dot' cx='0' cy='0' r='4'/>";
+}
+function pastIndexForDate(ds){
+  if(!chartMeta||!chartMeta.n)return -1;
+  const pts=chartMeta.pts;
+  if(ds<pts[0].d)return -1;
+  let lo=0,hi=pts.length-1,ans=-1;
+  while(lo<=hi){const mid=(lo+hi)>>1;if(pts[mid].d<=ds){ans=mid;lo=mid+1;}else hi=mid-1;}
+  return ans;
+}
+function hideChartCursor(text){
+  const dot=$("rate-dot"),guide=$("rate-guide"),pill=$("rate-readout"),box=$("chart-box");
+  if(dot)dot.classList.add("is-hidden");
+  if(guide){guide.classList.add("is-hidden");guide.classList.remove("is-future");guide.removeAttribute("data-date");guide.removeAttribute("data-x");}
+  if(pill){pill.textContent=text;pill.classList.add("is-none");pill.classList.remove("is-future");}
+  if(box){box.setAttribute("aria-valuetext",text);box.removeAttribute("data-cursor-date");box.removeAttribute("data-cursor-x");box.setAttribute("data-cursor-visible","false");}
+  cursorDate="";
+}
+function applyCursor(ds){
+  const box=$("chart-box"),pill=$("rate-readout"),guide=$("rate-guide"),dot=$("rate-dot");
+  if(!chartMeta)return;
+  if(!chartMeta.n){hideChartCursor("표시할 환율 데이터가 없습니다.");return;}
+  const w=CHART_WINDOW;
+  if(ds<w.startStr||ds>w.endStr){hideChartCursor(ds+" (그래프 범위 밖)");return;}
+  if(ds>w.todayStr){
+    const dn=dayNumFromStr(ds);
+    const x=chartMeta.xDay(dn).toFixed(1);
+    if(guide){guide.setAttribute("x1",x);guide.setAttribute("x2",x);guide.setAttribute("data-date",ds);guide.setAttribute("data-x",x);guide.classList.add("is-future");guide.classList.remove("is-hidden");}
+    if(dot)dot.classList.add("is-hidden");
+    const evs=eventsOn(ds);
+    const text=ds+" (예정) — "+(evs.length?"일정 "+evs.length+"건":"환율 데이터 없음");
+    if(pill){pill.textContent=text;pill.classList.remove("is-none");pill.classList.add("is-future");}
+    box.setAttribute("aria-valuenow",String(dn-chartMeta.startNum));
+    box.setAttribute("aria-valuetext",text);
+    box.setAttribute("data-cursor-date",ds);box.setAttribute("data-cursor-x",x);box.setAttribute("data-cursor-visible","true");
+    cursorDate=ds;
+    return;
+  }
+  const idx=pastIndexForDate(ds);
+  if(idx<0){
+    const dn=dayNumFromStr(ds);
+    const x=chartMeta.xDay(dn).toFixed(1);
+    if(guide){guide.setAttribute("x1",x);guide.setAttribute("x2",x);guide.setAttribute("data-date",ds);guide.setAttribute("data-x",x);guide.classList.remove("is-future");guide.classList.remove("is-hidden");}
+    if(dot)dot.classList.add("is-hidden");
+    const text=ds+" 환율 데이터 없음 (데이터 시작 "+chartMeta.pts[0].d+")";
+    if(pill){pill.textContent=text;pill.classList.remove("is-none","is-future");}
+    box.setAttribute("aria-valuenow",String(dn-chartMeta.startNum));
+    box.setAttribute("aria-valuetext",text);
+    box.setAttribute("data-cursor-date",ds);box.setAttribute("data-cursor-x",x);box.setAttribute("data-cursor-visible","true");
+    cursorDate=ds;
+    return;
+  }
+  const p=chartMeta.pts[idx];
+  const dn=dayNumFromStr(p.d);
+  const px=chartMeta.xDay(dn).toFixed(1),py=chartMeta.y(p.v).toFixed(1);
+  if(dot){dot.setAttribute("cx",px);dot.setAttribute("cy",py);dot.classList.remove("is-hidden");}
+  if(guide){guide.setAttribute("x1",px);guide.setAttribute("x2",px);guide.setAttribute("data-date",p.d);guide.setAttribute("data-x",px);guide.classList.remove("is-future");guide.classList.remove("is-hidden");}
+  const text=p.d+" "+fmtRate(p.v);
+  if(pill){pill.textContent=text;pill.classList.remove("is-none","is-future");}
+  box.setAttribute("aria-valuenow",String(dn-chartMeta.startNum));
+  box.setAttribute("aria-valuetext",text);
+  box.setAttribute("data-cursor-date",p.d);box.setAttribute("data-cursor-x",px);box.setAttribute("data-cursor-visible","true");
+  cursorDate=p.d;
+}
+function dayNumFromClientX(clientX){
+  if(!chartMeta||!chartMeta.n)return null;
+  const r=chartSvg.getBoundingClientRect();
+  if(r.width<=0)return null;
+  const vx=(clientX-r.left)/r.width*CH.w;
+  const t=(vx-CH.l)/chartMeta.plotW;
+  const f=Math.max(0,Math.min(1,t));
+  return Math.round(chartMeta.startNum+f*chartMeta.totalDays);
+}
+let chartDrag=false;
+const chartSvg=$("rate-chart");
+function scrubChart(clientX){
+  const dn=dayNumFromClientX(clientX);
+  if(dn!==null)applyCursor(strFromDayNum(dn));
+}
+chartSvg.addEventListener("pointerdown",ev=>{
+  if(ev.pointerType==="mouse"&&ev.button!==0)return;
+  chartDrag=true;
+  scrubChart(ev.clientX);
+  try{chartSvg.setPointerCapture(ev.pointerId);}catch(err){}
+});
+chartSvg.addEventListener("pointermove",ev=>{
+  if(ev.pointerType==="mouse"||chartDrag)scrubChart(ev.clientX);
+});
+chartSvg.addEventListener("pointerup",ev=>{
+  chartDrag=false;
+  try{chartSvg.releasePointerCapture(ev.pointerId);}catch(err){}
+});
+chartSvg.addEventListener("pointercancel",()=>{chartDrag=false;});
+$("chart-box").addEventListener("keydown",ev=>{
+  if(!chartMeta||!chartMeta.n)return;
+  const cur=cursorDate?dayNumFromStr(cursorDate):chartMeta.startNum;
+  let next=null;
+  if(ev.key==="ArrowLeft")next=cur-1;
+  else if(ev.key==="ArrowRight")next=cur+1;
+  else if(ev.key==="Home")next=chartMeta.startNum;
+  else if(ev.key==="End")next=chartMeta.endNum;
+  if(next!==null){
+    ev.preventDefault();
+    next=Math.max(chartMeta.startNum,Math.min(chartMeta.endNum,next));
+    applyCursor(strFromDayNum(next));
+  }
+});
+
+function renderAll(){renderMeta();renderCal();renderDay();renderChart();syncChartToSelection();}
+
+function setData(events,rates,updated){
+  EVENTS=mergeEvents((Array.isArray(events)?events:[]).map(cleanEvent).filter(Boolean),savedEvents);
+  RATES=mergeRates(cleanRates(rates),savedRates);
+  dataUpdated=typeof updated==="string"?updated.trim().slice(0,40):"";
+  if(!dataUpdated&&RATES.length)dataUpdated=RATES[RATES.length-1][0];
+  minView=earliestRateMonth();
+  maxView=computeMaxView();
+  let v=view?new Date(view.getFullYear(),view.getMonth(),1):initialView();
+  if(v<minView)v=new Date(minView.getFullYear(),minView.getMonth(),1);
+  if(v>maxView)v=new Date(maxView.getFullYear(),maxView.getMonth(),1);
+  view=v;
+  const keepSel=!!selected&&selected.slice(0,7)===fmtD(view).slice(0,7);
+  if(!keepSel)selected=firstEventDateInMonth(view.getFullYear(),view.getMonth())||fmtD(view);
+}
+
+function applyData(json){
+  if(!json||typeof json!=="object")return false;
+  const ev=Array.isArray(json.events)?json.events:[];
+  const rt=Array.isArray(json.rates)?json.rates:[];
+  if(!rt.length)return false;
+  setData(ev.length?ev:BASE_EVENTS,rt,typeof json.updated==="string"?json.updated:"");
+  return true;
+}
+
+/* 1) 내장 기본 데이터로 먼저 그림 (fetch 실패 시 폴백 유지) */
+setData(BASE_EVENTS,BASE_RATES,BASE_RATES.length?BASE_RATES[BASE_RATES.length-1][0]:"");
+renderAll();
+
+/* 2) 최신 data.json을 불러오면 그 데이터로 다시 그림 */
+fetch("./data.json",{cache:"no-store"})
+  .then(res=>{if(!res.ok)throw new Error("HTTP "+res.status);return res.json();})
+  .then(json=>{if(applyData(json))renderAll();})
+  .catch(()=>{/* 내장 기본 데이터 유지 */});
+</script>
+</body>
+</html>
